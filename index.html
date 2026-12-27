@@ -43,7 +43,8 @@ main{flex:1;display:flex;flex-direction:column}
 @keyframes lamp{from{opacity:0}}
 @media(prefers-reduced-motion:reduce){.card.on::before{animation:none}}
 .head{width:100%;min-height:66px;padding:0 24px;display:flex;align-items:center;justify-content:space-between;gap:14px;font-size:23px;text-align:left}
-.head span:first-child{overflow-wrap:anywhere;min-width:0}
+.head .pl{flex:1;overflow-wrap:anywhere;min-width:0}
+.ico{flex:none;display:flex}.ico svg{width:32px;height:32px;fill:none;stroke:var(--ink);stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}.ico .g{fill:#ffd486;stroke:none}
 .head .n{font-size:17px;font-weight:500;flex:none}
 .items{list-style:none;margin:0;padding:0 0 24px}
 .item{width:100%;padding:6px 24px;display:flex;align-items:center;justify-content:space-between;gap:16px;text-align:left;font-size:20px}
@@ -64,12 +65,13 @@ label{display:block;font-weight:700;margin-bottom:5px}
 label small{font-size:15px;font-weight:400;color:var(--sub)}
 .chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:8px}
 .chips button{font-size:16px;font-weight:500;padding:0 14px;border:1px solid #a88d74;border-radius:22px;background:rgba(255,255,255,.55)}
+.err{margin:6px 0 0;font-weight:700;color:var(--red)}.card input[aria-invalid]{border:2px solid var(--red)}
 .note{margin:0 0 12px;font-weight:500;color:var(--red);overflow-wrap:anywhere}
 .hit{padding:20px 24px 26px}
 .hit h2{margin:0;font-size:19px;overflow-wrap:anywhere}
 .hit .big{margin:0 0 6px;font-size:36px;font-weight:700;line-height:1.25;overflow-wrap:anywhere}
 .foot{padding:18px 24px 0;font-size:15px;color:var(--ink)}
-.foot p{margin:0 0 4px}
+.foot h2{margin:0 0 4px;font-size:18px}.foot p{margin:0 0 6px}.foot .state{font-weight:700}.foot .row{margin:10px 0}.foot .soft{min-width:92px;background:rgba(255,253,248,.55)}.foot .clear{margin-left:-10px}
 #warn{margin:0 20px 18px;padding:10px 16px;border-radius:14px;background:#fffefb;color:var(--red);font-weight:500}
 #toast{position:fixed;z-index:9;left:16px;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));max-width:448px;margin:auto;display:flex;align-items:center;justify-content:space-between;gap:12px;
   min-height:56px;padding:6px 8px 6px 20px;border-radius:28px;background:#4a3427;color:#fffaf2;box-shadow:0 6px 24px rgba(60,35,15,.28)}
@@ -87,7 +89,7 @@ label small{font-size:15px;font-weight:400;color:var(--sub)}
   main{padding-top:clamp(80px,12vh,120px)}
   .card{background-size:1160px auto}
   .head{min-height:70px;padding:0 32px}
-  .head:hover span:first-child,.item:hover>span:first-child{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:6px}
+  .head:hover .pl,.item:hover>span:first-child{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:6px}
   .item{padding:7px 32px}
   .more{padding:2px 32px 14px}
   .panel{padding:28px 32px 40px;max-width:640px}
@@ -111,6 +113,7 @@ label small{font-size:15px;font-weight:400;color:var(--sub)}
   </div>
   <main id="main"></main>
 </div>
+<input id="file" type="file" accept=".json,application/json" aria-label="選擇備份檔" hidden>
 <div id="toast" role="status" hidden><span></span><button type="button">復原</button></div>
 <script>
 (function(){
@@ -158,7 +161,7 @@ function stone(i,n,on){
 }
 function change(msg,fn){
   before=JSON.stringify(items);fn();save();
-  $('toast').firstElementChild.textContent=msg;$('toast').hidden=false;
+  $('toast').firstElementChild.textContent=msg;$('toast').lastElementChild.hidden=false;$('toast').hidden=false;
   clearTimeout(timer);timer=setTimeout(function(){$('toast').hidden=true;},6000);
 }
 function put(it,place,detail){
@@ -178,16 +181,45 @@ function meta(it){
   if(it.alias)t+='。也叫：'+it.alias;
   return el('p','meta',t);
 }
+// 地點圖示：g 是暖金色塊，其餘是線條。依名稱關鍵字配圖，配不到就用收納盒
+var ICON=[
+ [/借|朋友|同學/,'<path class="g" d="M5 9h18v18H5z"/><path d="M14 9H5v18h18v-9M19 4h9v9M28 4 14 18"/>'],
+ [/機車|摩托|腳踏車|單車/,'<path class="g" d="M4 14h11v5H4z"/><path d="M4 14h11v5H4zM4.500 22c0-2 1-3 3-3h8.500l1 5h4.500c0-4 1.500-6 4-7L22 6h-4M11.500 24.500H17"/><circle cx="8" cy="24.500" r="3.500"/><circle cx="25" cy="24.500" r="3.500"/>'],
+ [/背包|書包|後背|包包|手提|側背|袋/,'<path class="g" d="M10 18h12v7H10z"/><path d="M7 28V14a9 9 0 0 1 18 0v14zM12 6V4.500h8V6M10 18h12v7H10zM16 18v3"/>'],
+ [/行李|旅行/,'<path class="g" d="M8 10h16v17H8z"/><path d="M8 10h16v17H8zM12 10V4h8v6M13 14v9M19 14v9M11 27v2M21 27v2"/>'],
+ [/床頭/,'<path class="g" d="M12 4h8l3 7H9z"/><path d="M12 4h8l3 7H9zM16 11v5M6 16h20v11H6zM6 21.500h20M15 24.500h2M8 27v2M24 27v2"/>'],
+ [/電視/,'<path class="g" d="M6 5h20v12H6z"/><path d="M6 5h20v12H6zM16 17v3M3 20h26v7H3zM12 20v7M20 20v7"/>'],
+ [/書櫃|書架|層架|櫃架/,'<path class="g" d="M10 6h3v8h-3zM19 18h3v8h-3z"/><path d="M6 4v25M26 4v25M6 14.500h20M6 26.500h20M10 14V6h3v8M13 8h3.500v6M20.500 14l2-7M10 26v-6h3.500v6M19 26v-8h3v8"/>'],
+ [/衣|外套/,'<path class="g" d="M6 4h10v23H6z"/><path d="M6 4h20v23H6zM16 4v23M13 14v4M19 14v4M8 27v2M24 27v2"/>'],
+ [/鞋/,'<path class="g" d="M4 22h24v4H4z"/><path d="M4 26V11h7c0 4 3 5 7 6.500 6 2 10 2.500 10 8.500zM4 22h24M14 15.500l2-2M18 17.500l2-2"/>'],
+ [/冰箱/,'<path class="g" d="M8 4h16v9H8z"/><path d="M8 4h16v23H8zM8 13h16M12 7.500v2.500M12 16.500v4M10 27v2M22 27v2"/>'],
+ [/廚|流理|餐/,'<path class="g" d="M7 14h18v10a3 3 0 0 1-3 3H10a3 3 0 0 1-3-3z"/><path d="M7 14h18v10a3 3 0 0 1-3 3H10a3 3 0 0 1-3-3zM5 14h22M9 10.500h14M16 10.500V8M7 18H3.500M25 18h3.500"/>'],
+ [/浴|廁|洗手|鏡/,'<path class="g" d="M9 3h14v13H9z"/><path d="M9 3h14v13H9zM18.500 6.500l-4 4M4 20h24l-3 7H7zM16 20v-4"/>'],
+ [/沙發|客廳/,'<path class="g" d="M8 17h16v6H8z"/><path d="M8 17V9a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v8M8 23v-8a2.500 2.500 0 0 0-5 0v11h26V15a2.500 2.500 0 0 0-5 0v8zM8 18h16M16 6v12M6 26v3M26 26v3"/>'],
+ [/床/,'<path class="g" d="M4 17h24v7H4z"/><path d="M4 28V7M28 28V17H4M4 24h24M7 17v-4h8v4"/>'],
+ [/車/,'<path class="g" d="M4 15h24v8H4z"/><path d="M4 15h24v8H4zM7 15l3-8h12l3 8M16 7v8M8 23v3.500M24 23v3.500M8 19h2M22 19h2"/>'],
+ [/玄關|門口|大門/,'<path class="g" d="M9 4h14v24H9z"/><path d="M9 28V4h14v24M4 28h24M19 15.500v3M13 8h6v4h-6z"/>'],
+ [/抽屜|五斗/,'<path class="g" d="M5 12h22v8H5z"/><path d="M5 4h22v24H5zM5 12h22M5 20h22M14 8h4M14 16h4M14 24h4"/>'],
+ [/桌|公司|辦公|教室|學校/,'<path class="g" d="M18 13h9v7h-9z"/><path d="M3 13h26M5 13v15M27 13v15M18 13v14h9M18 20h9M21.500 16.500h2M21.500 23.500h2M8 13V6h7v7"/>'],
+ [/櫃/,'<path class="g" d="M5 7h11v19H5z"/><path d="M5 7h22v19H5zM16 7v19M13 15v3M19 15v3M7 26v3M25 26v3"/>'],
+ [/./,'<path class="g" d="M4 7h24v6H4z"/><path d="M4 7h24v6H4zM6 13v14h20V13M12.500 18h7"/>']
+];
+function icon(p){
+  var n=norm(p),h=ICON.find(function(x){return x[0].test(n);})||ICON[ICON.length-1],s=el('span','ico');
+  s.innerHTML='<svg viewBox="0 0 32 32" aria-hidden="true">'+h[1]+'</svg>';return s;
+}
 function field(id,label,opt,val,ph,max){
   var w=el('div','field'),l=el('label','',label),i=el('input');
   if(opt)l.append(' ',el('small','','（可不填）'));
   l.htmlFor=id;i.id=id;i.value=val||'';i.placeholder=ph||'';i.maxLength=max;i.autocomplete='off';i.required=!opt;
-  w.append(l,i);w.input=i;return w;
+  var e=el('p','err');e.id=id+'-e';e.hidden=true;e.setAttribute('role','alert');i.setAttribute('aria-describedby',e.id);
+  i.addEventListener('input',function(){e.hidden=true;i.removeAttribute('aria-invalid');});
+  w.append(l,i,e);w.input=i;w.err=e;return w;
 }
 function formView(){
   var it=form.id?find(form.id):null,t=form.type,f=el('form','panel');
   f.append(el('h2','',t==='add'?'收一樣東西':t==='move'?'「'+it.name+'」換到哪裡？':'編輯「'+it.name+'」'));
-  var n,a,note=el('p','note'),ok=el('button','fill','收好了');ok.type='submit';note.hidden=true;note.setAttribute('role','alert');
+  var n,a,note=el('p','note'),ok=btn('收好了','fill',function(){go();},'ok');f.noValidate=true;note.hidden=true;note.setAttribute('role','alert');
   var p=field('fPlace','放在哪個地方',false,t==='edit'?it.place:'','例如：背包、書桌、借出去',20);
   var d=field('fDetail','細部位置',true,t==='edit'?it.detail:'','例如：夾層、第二層抽屜',30);
   if(t!=='move'){
@@ -196,7 +228,7 @@ function formView(){
     f.append(n);
   }
   var c=el('div','chips');
-  places().slice(0,8).forEach(function(x){c.append(btn(x,'',function(){p.input.value=x;d.input.focus();}));});
+  places().slice(0,8).forEach(function(x){c.append(btn(x,'',function(){p.input.value=x;p.err.hidden=true;p.input.removeAttribute('aria-invalid');d.input.focus();}));});
   p.append(c);f.append(p,d);if(a)f.append(a);
   function same(){var v=norm(n.input.value);return v&&items.find(function(i){return !i.sample&&norm(i.name)===v;});}
   function check(){
@@ -205,10 +237,13 @@ function formView(){
   }
   if(n)n.input.oninput=check;
   var r=el('div','row');r.append(ok,btn('取消','plain',function(){form=null;render();}));f.append(note,r);check();
-  f.onsubmit=function(e){
-    e.preventDefault();
+  f.onsubmit=function(e){e.preventDefault();};
+  f.onkeydown=function(e){if(e.key==='Enter'&&e.target.tagName==='INPUT'&&!e.isComposing&&e.keyCode!==229){e.preventDefault();go();}};
+  function need(w,msg){w.err.textContent=msg;w.err.hidden=false;w.input.setAttribute('aria-invalid','true');w.input.focus({preventScroll:true});w.scrollIntoView({block:'center'});}
+  // 不靠瀏覽器的表單送出，預覽視窗裡也能存
+  function go(){
     var name=n&&n.input.value.trim(),place=p.input.value.trim(),detail=d.input.value.trim(),al=a&&a.input.value.trim(),target=it;
-    if(n&&!name){n.input.focus();return;}if(!place){p.input.focus();return;}
+    if(n&&!name){need(n,'請先填物品名稱');return;}if(!place){need(p,'請填放在哪個地方，或點下面的選項');return;}
     if(t==='add'){
       target=same();
       if(target)change('「'+name+'」換到'+place+'了',function(){put(target,place,detail);if(al)target.alias=al;});
@@ -217,17 +252,72 @@ function formView(){
     else change('已更新「'+name+'」',function(){it.name=name;it.alias=al;if(place!==it.place||detail!==it.detail)put(it,place,detail);it.sample=false;});
     form=null;$('q').value='';open=target.place;sel=target.id;render();
     var x=$('i-'+target.id);if(x){x.focus({preventScroll:true});x.scrollIntoView({block:'center'});}
-  };
+  }
   return f;
 }
 function name(it){var s=el('span','',it.name);if(it.sample)s.append(el('span','tag','範例'));return s;}
+function say(msg){
+  $('toast').firstElementChild.textContent=msg;$('toast').lastElementChild.hidden=true;$('toast').hidden=false;
+  clearTimeout(timer);timer=setTimeout(function(){$('toast').hidden=true;},6000);
+}
+function mine(){return items.filter(function(i){return !i.sample;});}
+function lastBackup(){try{return +localStorage.getItem(KEY+'-backup')||0;}catch(e){return 0;}}
+function backup(){
+  var list=mine(),d=new Date(),two=function(n){return ('0'+n).slice(-2);};
+  if(!list.length){say('還沒有自己的紀錄可以備份，範例不會備份');return;}
+  var file='原來在這-備份-'+d.getFullYear()+two(d.getMonth()+1)+two(d.getDate())+'.json';
+  var text=JSON.stringify({app:'yuanlai-zaizhe',version:1,savedAt:d.toISOString(),items:list},null,1);
+  function done(){try{localStorage.setItem(KEY+'-backup',String(d.getTime()));}catch(e){}say('已備份 '+list.length+' 樣');render();}
+  function download(){
+    var u=URL.createObjectURL(new Blob([text],{type:'application/json'})),l=el('a');
+    l.href=u;l.download=file;document.body.append(l);l.click();l.remove();setTimeout(function(){URL.revokeObjectURL(u);},10000);done();
+  }
+  // 手機用分享選單存檔，其他裝置直接下載
+  try{
+    var f=new File([text],file,{type:'application/json'});
+    if(matchMedia('(pointer:coarse)').matches&&navigator.canShare&&navigator.canShare({files:[f]})){
+      navigator.share({files:[f]}).then(done,function(e){if(e.name!=='AbortError')download();});return;
+    }
+  }catch(e){}
+  download();
+}
+function clean(x){
+  function t(v,n){return typeof v==='string'?v.trim().slice(0,n):'';}
+  if(!x||typeof x!=='object')return null;
+  var o={id:/^[a-z0-9]{1,40}$/.test(x.id)?x.id:uid(),name:t(x.name,30),place:t(x.place,20),detail:t(x.detail,30),alias:t(x.alias,60),prev:t(x.prev,60),
+    at:typeof x.at==='number'&&x.at>0&&x.at<=Date.now()+864e5?x.at:Date.now(),sample:false};
+  return o.name&&o.place?o:null;
+}
+function restore(file){
+  if(!file)return;
+  if(file.size>5e6){say('這個檔案太大，不像是備份檔');return;}
+  file.text().then(function(t){
+    var d=JSON.parse(t);
+    if(!d||d.app!=='yuanlai-zaizhe'||!Array.isArray(d.items))throw 0;
+    var list=d.items.map(clean).filter(Boolean),add=0,upd=0,old=0;
+    if(!list.length)throw 0;
+    change('',function(){
+      list.forEach(function(n){
+        var h=find(n.id);if(h&&h.sample)h=null;
+        h=h||items.find(function(i){return !i.sample&&norm(i.name)===norm(n.name);});
+        if(!h){if(find(n.id))n.id=uid();items.push(n);add++;}
+        else if(n.at>h.at){n.id=h.id;Object.assign(h,n);upd++;}
+        else old++;
+      });
+    });
+    $('toast').firstElementChild.textContent='還原完成：新增 '+add+' 樣、更新 '+upd+' 樣'+(old?'，'+old+' 樣已是最新':'');
+    sel=null;open=list[0].place;if(places().indexOf(open)<0)open=places()[0]||null;render();
+  }).catch(function(){say('讀不到備份，請選「原來在這-備份」開頭的檔案');});
+}
 function foot(){
-  var f=el('div','foot');
-  f.append(el('p','','紀錄只存在這台裝置的瀏覽器，不會上傳，別人打開網址也看不到。清除瀏覽器資料時，紀錄會一起消失。'));
-  if(items.some(function(i){return i.sample;}))f.append(btn('清除所有範例','plain',function(){
+  var f=el('div','foot'),t=lastBackup(),m=mine(),n=m.filter(function(i){return i.at>t;}).length;
+  f.append(el('h2','','備份與還原'),el('p','','紀錄存在這台裝置的瀏覽器，不會上傳。清除瀏覽器資料或換手機前，請先備份。'));
+  if(m.length)f.append(el('p','state',(t?'上次備份：'+when(t):'還沒備份過')+(n?'，有 '+n+' 樣還沒備份':'')));
+  var r=el('div','row');r.append(btn('備份','soft',backup,'bk'),btn('還原','soft',function(){$('file').value='';$('file').click();},'rs'));
+  f.append(r,el('p','','備份檔裡有物品的位置，請自己收好，不要傳給別人。'));
+  if(items.some(function(i){return i.sample;}))f.append(btn('清除所有範例','plain clear',function(){
     change('範例都清掉了',function(){items=items.filter(function(i){return !i.sample;});});open=places()[0]||null;sel=null;render();
   }));
-  f.lastChild.style.marginLeft=f.children.length>1?'-10px':'';
   return f;
 }
 function render(focus){
@@ -255,7 +345,7 @@ function render(focus){
     }
     ps.forEach(function(p,k){
       var on=open===p,list=items.filter(function(i){return i.place===p;}),h=btn('','head',function(){open=on?null:p;sel=null;render();},'p-'+k);
-      h.append(el('span','',p),el('span','n',list.length+' 樣'));h.setAttribute('aria-expanded',on);
+      h.append(icon(p),el('span','pl',p),el('span','n',list.length+' 樣'));h.setAttribute('aria-expanded',on);
       s=stone(k,ps.length,on);s.append(h);
       if(on){
         var u=el('ul','items');
@@ -274,6 +364,7 @@ function render(focus){
   var t=$(focus||keep);if(t&&t!==document.activeElement)t.focus({preventScroll:!focus});
 }
 $('q').oninput=function(){form=null;render();};
+$('file').onchange=function(){restore(this.files[0]);};
 $('add').onclick=function(){form={type:'add',name:''};render('fName');};
 $('toast').lastElementChild.onclick=function(){
   $('toast').hidden=true;if(!before)return;items=JSON.parse(before);before=null;save();
